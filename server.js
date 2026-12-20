@@ -442,4 +442,25 @@ app.patch('/api/admin/settings', requireAuth, requireRoles(['OWNER']), async (re
   res.json(data);
 });
 
+
+app.post('/api/user/avatar-upload', requireAuth, async (req, res) => {
+  const ext = String(req.body?.ext || 'png').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'png';
+  const filePath = `avatars/${req.user.id}-${Date.now()}.${ext}`;
+  const { data, error } = await supabaseAdmin.storage.from('app-assets').createSignedUploadUrl(filePath);
+  if (error) return res.status(400).json({ message: error.message });
+  res.json(data);
+});
+
+app.patch('/api/user/profile', requireAuth, async (req, res) => {
+  const b = req.body || {};
+  const updates = {};
+  if (typeof b.name === 'string' && b.name.trim()) updates.name = b.name.trim().slice(0, 60);
+  if (typeof b.username === 'string' && b.username.trim()) updates.username = b.username.trim().slice(0, 40);
+  if (typeof b.avatarUrl === 'string' && b.avatarUrl.trim()) updates.avatar_url = b.avatarUrl.trim();
+  if (b.privacySettings && typeof b.privacySettings === 'object') updates.privacy_settings = b.privacySettings;
+  const { data, error } = await supabaseAdmin.from('users').update(updates).eq('id', req.user.id).select().single();
+  if (error) return res.status(400).json({ message: error.message });
+  res.json(data);
+});
+
 app.listen(PORT, () => console.log(`🚀 MADAR Backend v2 running on port ${PORT}`));
