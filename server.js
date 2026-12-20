@@ -463,4 +463,26 @@ app.patch('/api/user/profile', requireAuth, async (req, res) => {
   res.json(data);
 });
 
+
+app.post('/api/user/request-app', requireAuth, async (req, res) => {
+  const appName = String(req.body?.appName || '').trim().slice(0, 80);
+  const details = String(req.body?.details || '').trim().slice(0, 400);
+  if (!appName) return res.status(400).json({ message: 'يرجى كتابة اسم التطبيق أو اللعبة.' });
+
+  const { data: admins } = await supabaseAdmin.from('users').select('id').in('role', ['OWNER', 'ADMIN']);
+  if (admins?.length) {
+    await supabaseAdmin.from('notifications').insert(
+      admins.map((a) => ({
+        user_id: a.id,
+        type: 'ADMIN_NOTICE',
+        title: `طلب إضافة: ${appName}`,
+        message: `من ${req.user.name} (${req.user.email}): ${details || 'بدون ملاحظات'}`,
+        link: '/admin',
+      }))
+    );
+  }
+  await writeAudit(req.user, 'USER_APP_REQUEST', 'APP', appName, `${req.user.email}: ${details || appName}`);
+  res.json({ ok: true });
+});
+
 app.listen(PORT, () => console.log(`🚀 MADAR Backend v2 running on port ${PORT}`));
